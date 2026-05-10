@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+  <title>SafeSignal — Personal Safety App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --red: #ff2d2d;
+      --red-dark: #c91a1a;
+      --green: #00e87a;
+      --green-dark: #00b85e;
+      --bg: #0a0a0a;
+      --surface: #141414;
+      --surface2: #1e1e1e;
+      --border: rgba(255,255,255,.08);
+      --text: #f0f0f0;
+      --muted: #666;
+      --font-head: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { background:var(--bg); color:var(--text); font-family:var(--font-body); min-height:100dvh; overflow-x:hidden; }
+    body::before { content:''; position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E"); pointer-events:none; z-index:0; }
+    .app { position:relative; z-index:1; max-width:420px; margin:0 auto; padding:0 0 40px; }
+    header { padding:32px 24px 24px; display:flex; align-items:center; justify-content:space-between; }
+    .logo { font-family:var(--font-head); font-weight:800; font-size:22px; letter-spacing:-0.5px; }
+    .logo span { color:var(--red); }
+    .status-pill { display:flex; align-items:center; gap:6px; background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:6px 12px; font-size:12px; font-weight:500; color:var(--muted); transition:all .3s; }
+    .status-pill .dot { width:6px; height:6px; border-radius:50%; background:var(--muted); transition:background .3s; }
+    .status-pill.active { color:var(--red); border-color:rgba(255,45,45,.3); }
+    .status-pill.active .dot { background:var(--red); box-shadow:0 0 6px var(--red); animation:pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .sos-section { padding:20px 24px 32px; display:flex; flex-direction:column; align-items:center; gap:20px; }
+    .sos-ring { position:relative; width:220px; height:220px; display:flex; align-items:center; justify-content:center; }
+    .sos-ring::before { content:''; position:absolute; inset:-16px; border-radius:50%; border:1px solid rgba(255,45,45,.15); animation:ring-pulse 2.5s ease-in-out infinite; }
+    .sos-ring::after { content:''; position:absolute; inset:-32px; border-radius:50%; border:1px solid rgba(255,45,45,.07); animation:ring-pulse 2.5s ease-in-out infinite .4s; }
+    @keyframes ring-pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.04);opacity:.5} }
+    .sos-btn { width:220px; height:220px; border-radius:50%; border:none; cursor:pointer; font-family:var(--font-head); font-weight:800; font-size:42px; letter-spacing:2px; color:#fff; background:radial-gradient(circle at 35% 35%, #ff5555, var(--red-dark)); box-shadow:0 0 0 6px rgba(255,45,45,.12),0 20px 60px rgba(255,45,45,.35),inset 0 2px 0 rgba(255,255,255,.15); transition:transform .15s,box-shadow .15s; position:relative; z-index:1; -webkit-user-select:none; user-select:none; }
+    .sos-btn:active { transform:scale(.94); }
+    .sos-btn.armed { background:radial-gradient(circle at 35% 35%, #ff7070, #e01010); }
+    .sos-btn.safe { background:radial-gradient(circle at 35% 35%, #00ff8c, var(--green-dark)); box-shadow:0 0 0 6px rgba(0,232,122,.12),0 20px 60px rgba(0,232,122,.3),inset 0 2px 0 rgba(255,255,255,.15); }
+    .sos-hint { font-size:13px; color:var(--muted); text-align:center; line-height:1.5; }
+    .cancel-btn { width:calc(100% - 48px); margin:0 24px; padding:16px; border-radius:14px; border:1px solid rgba(0,232,122,.3); background:rgba(0,232,122,.08); color:var(--green); font-family:var(--font-head); font-weight:700; font-size:16px; cursor:pointer; transition:all .2s; display:none; }
+    .cancel-btn:active { background:rgba(0,232,122,.16); }
+    .cancel-btn.visible { display:block; }
+    .section { margin:24px 24px 0; }
+    .section-title { font-family:var(--font-head); font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:12px; }
+    .contacts-list { display:flex; flex-direction:column; gap:8px; }
+    .contact-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 16px; display:flex; align-items:center; gap:12px; transition:border-color .3s; }
+    .contact-card.notified { border-color:rgba(0,232,122,.25); }
+    .contact-card.failed { border-color:rgba(255,45,45,.25); }
+    .contact-avatar { width:38px; height:38px; border-radius:50%; background:var(--surface2); display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+    .contact-info { flex:1; min-width:0; }
+    .contact-name { font-weight:500; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .contact-phone { font-size:12px; color:var(--muted); margin-top:1px; }
+    .contact-status { font-size:12px; font-weight:500; color:var(--muted); white-space:nowrap; }
+    .contact-status.sending { color:#f6ad55; }
+    .contact-status.sent { color:var(--green); }
+    .contact-status.failed { color:var(--red); }
+    .add-contact-form { background:var(--surface); border:1px dashed rgba(255,255,255,.12); border-radius:14px; padding:14px 16px; display:flex; gap:8px; margin-top:8px; }
+    .add-contact-form input { flex:1; background:transparent; border:none; outline:none; color:var(--text); font-family:var(--font-body); font-size:14px; }
+    .add-contact-form input::placeholder { color:var(--muted); }
+    .add-btn { background:var(--surface2); border:1px solid var(--border); border-radius:8px; color:var(--text); padding:6px 14px; font-size:13px; cursor:pointer; white-space:nowrap; transition:background .2s; }
+    .location-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; display:flex; align-items:center; gap:14px; }
+    .location-icon { width:40px; height:40px; border-radius:12px; background:rgba(255,45,45,.1); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+    .location-icon.active { background:rgba(255,45,45,.18); animation:pulse 2s infinite; }
+    .location-label { font-size:12px; color:var(--muted); margin-bottom:2px; }
+    .location-value { font-size:14px; font-weight:500; font-variant-numeric:tabular-nums; }
+    .recording-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; }
+    .recording-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+    .recording-title { font-weight:500; font-size:15px; display:flex; align-items:center; gap:8px; }
+    .rec-dot { width:8px; height:8px; border-radius:50%; background:var(--muted); }
+    .rec-dot.recording { background:var(--red); animation:pulse 1s infinite; }
+    .recording-status { font-size:12px; color:var(--muted); }
+    .recording-time { font-size:22px; font-family:var(--font-head); font-weight:700; font-variant-numeric:tabular-nums; }
+    .saved-recordings { margin-top:12px; display:flex; flex-direction:column; gap:6px; }
+    .rec-item { background:var(--surface2); border-radius:8px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; font-size:13px; }
+    .rec-item a { color:var(--green); text-decoration:none; font-size:12px; }
+    .log-list { display:flex; flex-direction:column; gap:6px; }
+    .log-item { background:var(--surface); border-radius:10px; padding:10px 14px; font-size:13px; color:var(--muted); border-left:3px solid transparent; }
+    .log-item.info { border-color:#4299e1; }
+    .log-item.success { border-color:var(--green); color:var(--text); }
+    .log-item.error { border-color:var(--red); }
+    footer { text-align:center; padding:32px 24px 0; font-size:11px; color:#333; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">Safe<span>Signal</span></div>
+    <div class="status-pill" id="statusPill">
+      <div class="dot"></div>
+      <span id="statusText">Standby</span>
+    </div>
+  </header>
+
+  <div class="sos-section">
+    <div class="sos-ring">
+      <button class="sos-btn" id="sosBtn" onclick="handleSOS()">SOS</button>
+    </div>
+    <p class="sos-hint" id="sosHint">Tap to send emergency alert<br>to all your contacts</p>
+  </div>
+
+  <button class="cancel-btn" id="cancelBtn" onclick="handleCancel()">
+    ✓ I'm Safe — Cancel Alert
+  </button>
+
+  <div class="section">
+    <div class="section-title">Emergency Contacts</div>
+    <div class="contacts-list" id="contactsList"></div>
+    <div class="add-contact-form">
+      <input type="text" id="newName" placeholder="Name" style="max-width:100px"/>
+      <input type="tel" id="newPhone" placeholder="+1234567890"/>
+      <button class="add-btn" onclick="addContact()">Add</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Live Location</div>
+    <div class="location-card">
+      <div class="location-icon" id="locationIcon">📍</div>
+      <div>
+        <div class="location-label">Current coordinates</div>
+        <div class="location-value" id="locationValue">Not streaming</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Audio Recording</div>
+    <div class="recording-card">
+      <div class="recording-header">
+        <div class="recording-title">
+          <div class="rec-dot" id="recDot"></div>
+          Ambient Recording
+        </div>
+        <div class="recording-status" id="recStatus">Idle</div>
+      </div>
+      <div class="recording-time" id="recTime">00:00</div>
+      <div class="saved-recordings" id="savedRecordings"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Activity Log</div>
+    <div class="log-list" id="logList">
+      <div class="log-item info">App ready. Waiting for alert trigger.</div>
+    </div>
+  </div>
+
+  <footer>SafeSignal v2.0 — Stay safe out there</footer>
+</div>
+
+<script>
+// ╔══════════════════════════════════════════════════════╗
+// ║  CHANGE THIS TO YOUR DEPLOYED BACKEND URL           ║
+const API = "https://safesignal-backend-production.up.railway.app";
+// ╚══════════════════════════════════════════════════════╝
+const USER_ID = "user1";
+const USER_NAME = "Me";
+
+let alertActive = false;
+let locationInterval = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let recTimerInterval = null;
+let recSeconds = 0;
+let contacts = JSON.parse(localStorage.getItem("ss_contacts") || "null") || [
+  { name: "Mom", phone: "+10000000001", emoji: "👩" },
+  { name: "Best Friend", phone: "+10000000002", emoji: "👤" },
+];
+
+function saveContacts() { localStorage.setItem("ss_contacts", JSON.stringify(contacts)); }
+
+function renderContacts(statuses = {}) {
+  document.getElementById("contactsList").innerHTML = contacts.map((c, i) => `
+    <div class="contact-card ${statuses[i]||''}">
+      <div class="contact-avatar">${c.emoji||"👤"}</div>
+      <div class="contact-info">
+        <div class="contact-name">${c.name}</div>
+        <div class="contact-phone">${c.phone}</div>
+      </div>
+      <div class="contact-status ${statuses[i]||''}">
+        ${statuses[i]==='sending'?'⏳ Sending…':statuses[i]==='sent'?'✓ Notified':statuses[i]==='failed'?'⚠ Offline':'—'}
+      </div>
+    </div>`).join('');
+}
+renderContacts();
+
+function addContact() {
+  const name = document.getElementById("newName").value.trim();
+  const phone = document.getElementById("newPhone").value.trim();
+  if (!name || !phone) return;
+  contacts.push({ name, phone, emoji: "👤" });
+  saveContacts();
+  document.getElementById("newName").value = "";
+  document.getElementById("newPhone").value = "";
+  renderContacts();
+  addLog("Contact added: " + name, "info");
+}
+
+function addLog(msg, type="info") {
+  const list = document.getElementById("logList");
+  const el = document.createElement("div");
+  el.className = `log-item ${type}`;
+  el.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  list.prepend(el);
+  if (list.children.length > 20) list.lastChild.remove();
+}
+
+let lastLat = null, lastLng = null;
+function startLocationStreaming() {
+  if (!navigator.geolocation) return;
+  document.getElementById("locationIcon").classList.add("active");
+  const update = () => navigator.geolocation.getCurrentPosition(async pos => {
+    const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+    lastLat = lat; lastLng = lng;
+    document.getElementById("locationValue").textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    try {
+      await fetch(`${API}/location/update`, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ userId:USER_ID, lat, lng, accuracy })
+      });
+    } catch(e) {}
+  }, ()=>{});
+  update();
+  locationInterval = setInterval(update, 5000);
+}
+
+function stopLocationStreaming() {
+  clearInterval(locationInterval);
+  document.getElementById("locationIcon").classList.remove("active");
+  document.getElementById("locationValue").textContent = "Stopped";
+}
+
+async function startRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+    mediaRecorder.start(1000);
+    document.getElementById("recDot").classList.add("recording");
+    document.getElementById("recStatus").textContent = "Recording…";
+    recSeconds = 0;
+    recTimerInterval = setInterval(() => {
+      recSeconds++;
+      const m = String(Math.floor(recSeconds/60)).padStart(2,"0");
+      const s = String(recSeconds%60).padStart(2,"0");
+      document.getElementById("recTime").textContent = `${m}:${s}`;
+    }, 1000);
+    addLog("Audio recording started", "info");
+  } catch(e) { addLog("Mic access denied — recording skipped", "error"); }
+}
+
+async function stopAndUploadRecording() {
+  if (!mediaRecorder || mediaRecorder.state==="inactive") return;
+  return new Promise(resolve => {
+    mediaRecorder.onstop = async () => {
+      const blob = new Blob(audioChunks, { type:"audio/webm" });
+      clearInterval(recTimerInterval);
+      document.getElementById("recDot").classList.remove("recording");
+      document.getElementById("recStatus").textContent = "Uploading…";
+      try {
+        const form = new FormData();
+        form.append("audio", blob, "recording.webm");
+        form.append("userId", USER_ID);
+        const res = await fetch(`${API}/audio/upload`, { method:"POST", body:form });
+        const data = await res.json();
+        if (data.url) { addLog("Recording uploaded ✓", "success"); addSavedRecording(data.url); }
+      } catch(e) { addLog("Upload failed", "error"); }
+      document.getElementById("recStatus").textContent = "Saved";
+      mediaRecorder.stream.getTracks().forEach(t => t.stop());
+      resolve();
+    };
+    mediaRecorder.stop();
+  });
+}
+
+function addSavedRecording(url) {
+  const el = document.createElement("div");
+  el.className = "rec-item";
+  el.innerHTML = `<span>🎙 ${new Date().toLocaleTimeString()}</span><a href="${url}" target="_blank">Play ↗</a>`;
+  document.getElementById("savedRecordings").prepend(el);
+}
+
+async function handleSOS() {
+  if (alertActive) return;
+  alertActive = true;
+  const btn = document.getElementById("sosBtn");
+  btn.textContent = "🚨";
+  btn.classList.add("armed");
+  document.getElementById("sosHint").textContent = "Alerting contacts…";
+  document.getElementById("statusPill").classList.add("active");
+  document.getElementById("statusText").textContent = "ALERT ACTIVE";
+  document.getElementById("cancelBtn").classList.add("visible");
+  const statuses = {};
+  contacts.forEach((_,i) => { statuses[i]="sending"; });
+  renderContacts(statuses);
+  startLocationStreaming();
+  startRecording();
+
+  const trigger = async (lat, lng) => {
+    try {
+      const res = await fetch(`${API}/alert/trigger`, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ userId:USER_ID, lat, lng, name:USER_NAME })
+      });
+      const data = await res.json();
+      if (data.results) {
+        const ns = {};
+        data.results.forEach((r,i) => { ns[i] = r.status==="sent"?"sent":"failed"; });
+        renderContacts(ns);
+        addLog(`Alert sent to ${data.results.filter(r=>r.status==="sent").length} contacts`, "success");
+      }
+    } catch(e) {
+      contacts.forEach((_,i) => { statuses[i]="failed"; });
+      renderContacts(statuses);
+      addLog("Backend unreachable — update API URL in index.html", "error");
+    }
+    document.getElementById("sosHint").textContent = "Alert active — tap below when safe";
+  };
+
+  navigator.geolocation
+    ? navigator.geolocation.getCurrentPosition(
+        pos => trigger(pos.coords.latitude, pos.coords.longitude),
+        ()   => trigger(0, 0)
+      )
+    : trigger(0, 0);
+}
+
+async function handleCancel() {
+  if (!alertActive) return;
+  alertActive = false;
+  stopLocationStreaming();
+  await stopAndUploadRecording();
+  try {
+    const res = await fetch(`${API}/alert/cancel`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ userId:USER_ID, name:USER_NAME })
+    });
+    const data = await res.json();
+    addLog(`All-clear sent to ${data.results?.filter(r=>r.status==="sent").length||0} contacts`, "success");
+  } catch(e) { addLog("Could not send all-clear", "error"); }
+
+  const btn = document.getElementById("sosBtn");
+  btn.textContent = "✓";
+  btn.classList.remove("armed");
+  btn.classList.add("safe");
+  document.getElementById("statusPill").classList.remove("active");
+  document.getElementById("statusText").textContent = "Safe";
+  document.getElementById("sosHint").textContent = "You're safe. Alert cancelled.";
+  document.getElementById("cancelBtn").classList.remove("visible");
+  renderContacts({});
+  setTimeout(() => {
+    btn.textContent = "SOS"; btn.classList.remove("safe");
+    document.getElementById("statusText").textContent = "Standby";
+    document.getElementById("sosHint").textContent = "Tap to send emergency alert\nto all your contacts";
+  }, 3000);
+}
+
+(async () => {
+  try {
+    const res = await fetch(`${API}/recordings/${USER_ID}`);
+    const list = await res.json();
+    list.slice(-3).forEach(r => addSavedRecording(r.url));
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>
